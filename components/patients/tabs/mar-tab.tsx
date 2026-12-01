@@ -555,7 +555,7 @@ export function MarTab({
                     </div>
 
                     {!allDone && (
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                         <Button
                           size="sm"
                           variant="outline"
@@ -586,7 +586,7 @@ export function MarTab({
                           )}
                           {isThisSlotLoading
                             ? "Logging..."
-                            : `Give All Pending (${pendingItems.length})`}
+                            : `Give All (${pendingItems.length})`}
                         </Button>
                       </div>
                     )}
@@ -695,7 +695,7 @@ export function MarTab({
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {(
             [
               "all",
@@ -710,6 +710,7 @@ export function MarTab({
               key={st}
               size="sm"
               variant={statusFilter === st ? "default" : "outline"}
+              className="shrink-0"
               onClick={() => setStatusFilter(st)}
             >
               {st === "all" ? "All" : ADMINISTRATION_STATUS_LABELS[st]}
@@ -718,7 +719,7 @@ export function MarTab({
         </div>
 
         {canEdit && orders.length > 0 && (
-          <Button size="sm" onClick={() => openBatchDialog()}>
+          <Button size="sm" className="w-full sm:w-auto" onClick={() => openBatchDialog()}>
             <Plus className="mr-1.5 h-4 w-4" />
             Log Medications
           </Button>
@@ -736,74 +737,133 @@ export function MarTab({
               </p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Medication</TableHead>
-                  <TableHead>Scheduled For</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Dose</TableHead>
-                  <TableHead className="hidden md:table-cell">
-                    Recorded By
-                  </TableHead>
-                  <TableHead className="hidden lg:table-cell">
-                    Notes / Reason
-                  </TableHead>
-                  {isAdmin && <TableHead className="w-10" />}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="divide-y md:hidden">
                 {filteredAdmins.map((entry) => {
                   const order = orderMap.get(entry.medication_order_id);
                   const actorId = entry.administered_by ?? entry.recorded_by;
+                  const extraNotes = [entry.reason, entry.notes]
+                    .filter(Boolean)
+                    .join(" — ");
                   return (
-                    <TableRow key={entry.id}>
-                      <TableCell className="font-medium">
-                        {order?.medication_name ?? "Medication"}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {formatDateTime(entry.scheduled_for)}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant="outline"
-                          className={getAdministrationStatusBadgeClass(
-                            entry.status,
-                          )}
-                        >
-                          {ADMINISTRATION_STATUS_LABELS[entry.status]}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {entry.actual_dose
-                          ? `${formatNumber(entry.actual_dose)} ${entry.dose_unit ?? ""}`
-                          : "—"}
-                      </TableCell>
-                      <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
-                        {actorId ? (profileMap[actorId] ?? "Caregiver") : "—"}
-                      </TableCell>
-                      <TableCell className="hidden max-w-xs truncate text-xs text-muted-foreground lg:table-cell">
-                        {[entry.reason, entry.notes]
-                          .filter(Boolean)
-                          .join(" — ") || "—"}
-                      </TableCell>
-                      {isAdmin && (
-                        <TableCell>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                            onClick={() => setDeleteTarget(entry)}
+                    <div key={entry.id} className="space-y-1.5 p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium">
+                            {order?.medication_name ?? "Medication"}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {formatDateTime(entry.scheduled_for)}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Badge
+                            variant="outline"
+                            className={getAdministrationStatusBadgeClass(entry.status)}
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </TableCell>
+                            {ADMINISTRATION_STATUS_LABELS[entry.status]}
+                          </Badge>
+                          {isAdmin && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                              onClick={() => setDeleteTarget(entry)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        {entry.actual_dose && (
+                          <span>
+                            Dose: {formatNumber(entry.actual_dose)} {entry.dose_unit ?? ""}
+                          </span>
+                        )}
+                        {actorId && (
+                          <span>By {profileMap[actorId] ?? "Caregiver"}</span>
+                        )}
+                      </div>
+                      {extraNotes && (
+                        <p className="text-xs text-muted-foreground">{extraNotes}</p>
                       )}
-                    </TableRow>
+                    </div>
                   );
                 })}
-              </TableBody>
-            </Table>
+              </div>
+
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Medication</TableHead>
+                      <TableHead>Scheduled For</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Dose</TableHead>
+                      <TableHead className="hidden md:table-cell">
+                        Recorded By
+                      </TableHead>
+                      <TableHead className="hidden lg:table-cell">
+                        Notes / Reason
+                      </TableHead>
+                      {isAdmin && <TableHead className="w-10" />}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredAdmins.map((entry) => {
+                      const order = orderMap.get(entry.medication_order_id);
+                      const actorId = entry.administered_by ?? entry.recorded_by;
+                      return (
+                        <TableRow key={entry.id}>
+                          <TableCell className="font-medium">
+                            {order?.medication_name ?? "Medication"}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {formatDateTime(entry.scheduled_for)}
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant="outline"
+                              className={getAdministrationStatusBadgeClass(
+                                entry.status,
+                              )}
+                            >
+                              {ADMINISTRATION_STATUS_LABELS[entry.status]}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {entry.actual_dose
+                              ? `${formatNumber(entry.actual_dose)} ${entry.dose_unit ?? ""}`
+                              : "—"}
+                          </TableCell>
+                          <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
+                            {actorId ? (profileMap[actorId] ?? "Caregiver") : "—"}
+                          </TableCell>
+                          <TableCell className="hidden max-w-xs truncate text-xs text-muted-foreground lg:table-cell">
+                            {[entry.reason, entry.notes]
+                              .filter(Boolean)
+                              .join(" — ") || "—"}
+                          </TableCell>
+                          {isAdmin && (
+                            <TableCell>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                                onClick={() => setDeleteTarget(entry)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

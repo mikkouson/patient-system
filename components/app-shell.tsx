@@ -85,7 +85,7 @@ export function AppShell({ user, children }: AppShellProps) {
   );
 
   return (
-    <div className="flex min-h-screen bg-muted/25">
+    <div className="flex min-h-screen w-full overflow-x-clip bg-muted/25">
       <aside className="hidden w-64 shrink-0 border-r bg-background md:flex md:flex-col">
         <div className="flex h-16 items-center gap-2.5 border-b px-5">
           <Link href="/dashboard" className="flex items-center gap-2.5 font-semibold tracking-tight">
@@ -185,7 +185,7 @@ export function AppShell({ user, children }: AppShellProps) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 py-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

@@ -481,7 +481,7 @@ export function PharmacyPricesTab({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-xs font-medium text-muted-foreground">
@@ -698,6 +698,9 @@ export function PharmacyPricesTab({
             <CardTitle className="text-base">Pharmacy Price Comparison Matrix</CardTitle>
             <CardDescription>
               Lowest available price per medication is highlighted automatically. Click any cell to update its price or click QTY to edit daily quantity.
+              <span className="mt-1 block font-medium text-foreground sm:hidden">
+                Swipe sideways on the table to compare all pharmacies.
+              </span>
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0">

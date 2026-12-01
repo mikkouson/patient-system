@@ -183,7 +183,7 @@ export function DocumentsTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="text-base font-semibold">Medical Documents</h3>
           <p className="text-xs text-muted-foreground">
@@ -291,42 +291,23 @@ export function DocumentsTab({
               </p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Document</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead className="hidden sm:table-cell">Size</TableHead>
-                  <TableHead className="hidden md:table-cell">Uploaded By</TableHead>
-                  <TableHead className="hidden md:table-cell">Uploaded At</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="divide-y md:hidden">
                 {documents.map((doc) => (
-                  <TableRow key={doc.id}>
-                    <TableCell>
-                      <p className="font-medium">{doc.document_name}</p>
-                      {doc.notes && (
-                        <p className="line-clamp-1 text-xs text-muted-foreground">{doc.notes}</p>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">
-                        {DOCUMENT_TYPE_LABELS[doc.document_type]}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
-                      {formatFileSize(doc.file_size)}
-                    </TableCell>
-                    <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
-                      {doc.uploaded_by ? profileMap[doc.uploaded_by] ?? "Caregiver" : "—"}
-                    </TableCell>
-                    <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
-                      {formatDateTime(doc.uploaded_at)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
+                  <div key={doc.id} className="space-y-2 p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{doc.document_name}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <Badge variant="outline" className="text-[11px]">
+                            {DOCUMENT_TYPE_LABELS[doc.document_type]}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {formatFileSize(doc.file_size)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
                         <Button
                           size="sm"
                           variant="outline"
@@ -334,11 +315,10 @@ export function DocumentsTab({
                           onClick={() => handleOpenDocument(doc)}
                         >
                           {openingDocId === doc.id ? (
-                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           ) : (
-                            <Download className="mr-1.5 h-3.5 w-3.5" />
+                            <Download className="h-3.5 w-3.5" />
                           )}
-                          Open
                         </Button>
                         {isAdmin && (
                           <Button
@@ -351,11 +331,90 @@ export function DocumentsTab({
                           </Button>
                         )}
                       </div>
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {formatDateTime(doc.uploaded_at)}
+                      {doc.uploaded_by
+                        ? ` • ${profileMap[doc.uploaded_by] ?? "Caregiver"}`
+                        : ""}
+                    </p>
+                    {doc.notes && (
+                      <p className="text-xs text-muted-foreground">{doc.notes}</p>
+                    )}
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Document</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead className="hidden sm:table-cell">Size</TableHead>
+                      <TableHead className="hidden md:table-cell">Uploaded By</TableHead>
+                      <TableHead className="hidden md:table-cell">Uploaded At</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {documents.map((doc) => (
+                      <TableRow key={doc.id}>
+                        <TableCell>
+                          <p className="font-medium">{doc.document_name}</p>
+                          {doc.notes && (
+                            <p className="line-clamp-1 text-xs text-muted-foreground">
+                              {doc.notes}
+                            </p>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline">
+                            {DOCUMENT_TYPE_LABELS[doc.document_type]}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
+                          {formatFileSize(doc.file_size)}
+                        </TableCell>
+                        <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
+                          {doc.uploaded_by ? profileMap[doc.uploaded_by] ?? "Caregiver" : "—"}
+                        </TableCell>
+                        <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
+                          {formatDateTime(doc.uploaded_at)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={openingDocId === doc.id}
+                              onClick={() => handleOpenDocument(doc)}
+                            >
+                              {openingDocId === doc.id ? (
+                                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Download className="mr-1.5 h-3.5 w-3.5" />
+                              )}
+                              Open
+                            </Button>
+                            {isAdmin && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                onClick={() => setDeleteTarget(doc)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

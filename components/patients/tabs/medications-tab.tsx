@@ -656,12 +656,13 @@ export function MedicationsTab({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {(["all", "active", "on_hold", "completed", "discontinued"] as const).map((st) => (
             <Button
               key={st}
               size="sm"
               variant={statusFilter === st ? "default" : "outline"}
+              className="shrink-0"
               onClick={() => setStatusFilter(st)}
             >
               {st === "all" ? "All" : MEDICATION_STATUS_LABELS[st]}
@@ -670,7 +671,7 @@ export function MedicationsTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-md border bg-background p-0.5">
+          <div className="hidden rounded-md border bg-background p-0.5 md:inline-flex">
             <Button
               type="button"
               size="sm"
@@ -706,7 +707,7 @@ export function MedicationsTab({
           )}
 
           {canEdit && (
-            <Button size="sm" onClick={openCreateOrderModal}>
+            <Button size="sm" className="flex-1 sm:flex-initial" onClick={openCreateOrderModal}>
               <Plus className="mr-1.5 h-4 w-4" />
               Add Medication
             </Button>
@@ -733,7 +734,138 @@ export function MedicationsTab({
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
+            <div className="divide-y md:hidden">
+              {filteredOrders.map((order) => {
+                const orderSchedules = schedules.filter(
+                  (s) => s.medication_order_id === order.id
+                );
+                const morningScheds = orderSchedules.filter(
+                  (s) => getTimePeriod(s.scheduled_time) === "morning"
+                );
+                const afternoonScheds = orderSchedules.filter(
+                  (s) => getTimePeriod(s.scheduled_time) === "afternoon"
+                );
+                const eveningScheds = orderSchedules.filter(
+                  (s) => getTimePeriod(s.scheduled_time) === "evening"
+                );
+                const orderHistory = statusHistory.filter(
+                  (h) => h.medication_order_id === order.id
+                );
+                const isHold = order.status === "on_hold";
+
+                return (
+                  <div
+                    key={order.id}
+                    className={`space-y-2.5 p-3.5 ${isHold ? "bg-rose-500/5" : ""}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-sm">{order.medication_name}</span>
+                          {order.status !== "active" && (
+                            <Badge
+                              variant="outline"
+                              className={getMedicationStatusBadgeClass(order.status)}
+                            >
+                              {MEDICATION_STATUS_LABELS[order.status]}
+                            </Badge>
+                          )}
+                          {order.is_prn && <Badge variant="secondary">PRN</Badge>}
+                        </div>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {order.instructions ||
+                            [
+                              order.prescribed_dose
+                                ? `${formatNumber(order.prescribed_dose)} ${order.dose_unit}`
+                                : order.dose_unit,
+                              order.route,
+                            ]
+                              .filter(Boolean)
+                              .join(" • ")}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-0.5 print:hidden">
+                        {canEdit && (
+                          <>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8"
+                              onClick={() => openEditOrderModal(order)}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8"
+                              onClick={() => openStatusModal(order)}
+                            >
+                              <PauseCircle className="h-3.5 w-3.5" />
+                            </Button>
+                          </>
+                        )}
+                        {orderHistory.length > 0 && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8"
+                            onClick={() => setHistoryOrder(order)}
+                          >
+                            <History className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                        {isAdmin && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            onClick={() => setDeleteOrderTarget(order)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5 rounded-md border bg-muted/25 p-2 text-center">
+                      <div>
+                        <p className="mb-1 text-[10px] font-medium text-muted-foreground">
+                          Morning
+                        </p>
+                        {renderPeriodCells(order, morningScheds, "08:00")}
+                      </div>
+                      <div>
+                        <p className="mb-1 text-[10px] font-medium text-muted-foreground">
+                          Afternoon
+                        </p>
+                        {renderPeriodCells(order, afternoonScheds, "13:00")}
+                      </div>
+                      <div>
+                        <p className="mb-1 text-[10px] font-medium text-muted-foreground">
+                          Evening
+                        </p>
+                        {renderPeriodCells(order, eveningScheds, "18:00")}
+                      </div>
+                    </div>
+
+                    {order.special_instructions && (
+                      <div className="flex items-start gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-900 dark:text-amber-300">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{order.special_instructions}</span>
+                      </div>
+                    )}
+                    {isHold && order.hold_reason && (
+                      <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-800 dark:text-rose-300">
+                        <span className="font-medium">On Hold:</span> {order.hold_reason}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
               <Table>
                 <TableHeader>
                   <TableRow>

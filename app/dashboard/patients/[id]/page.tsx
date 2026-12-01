@@ -164,6 +164,23 @@ async function PatientChartLoader({
     }
   }
 
+  const noteAttachmentPaths = (notesRes.data ?? [])
+    .map((n) => n.attachment_path)
+    .filter((p): p is string => Boolean(p));
+
+  const noteImageUrls: Record<string, string> = {};
+  if (noteAttachmentPaths.length > 0) {
+    const { data: signed } = await supabase.storage
+      .from("medical-documents")
+      .createSignedUrls(noteAttachmentPaths, 3600);
+
+    for (const entry of signed ?? []) {
+      if (entry.path && entry.signedUrl) {
+        noteImageUrls[entry.path] = entry.signedUrl;
+      }
+    }
+  }
+
   return (
     <PatientChart
       patient={patient}
@@ -180,6 +197,7 @@ async function PatientChartLoader({
       pharmacyPrices={pharmacyPricesRes.data ?? []}
       vitals={vitalsRes.data ?? []}
       careNotes={notesRes.data ?? []}
+      noteImageUrls={noteImageUrls}
       documents={docsRes.data ?? []}
       memberships={memberships}
       auditLogs={auditRes.data ?? []}

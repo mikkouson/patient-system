@@ -168,7 +168,9 @@ export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
 export const CARE_NOTE_CATEGORIES = [
   { value: "feeding", label: "Feeding" },
   { value: "turning", label: "Turning" },
+  { value: "neb", label: "Nebulization" },
   { value: "suction", label: "Suctioning" },
+  { value: "urine_drain", label: "Urine Drain" },
   { value: "pt", label: "Physical Therapy (PT)" },
   { value: "output_hygiene", label: "Output / Hygiene" },
   { value: "observation", label: "Observation" },

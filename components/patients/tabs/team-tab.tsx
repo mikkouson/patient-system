@@ -179,7 +179,7 @@ export function TeamTab({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="text-base font-semibold">Care Team Members</h3>
           <p className="text-xs text-muted-foreground">
@@ -250,51 +250,55 @@ export function TeamTab({
 
       <Card>
         <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Member</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="hidden md:table-cell">Joined</TableHead>
-                {isAdmin && <TableHead className="w-12" />}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {memberships.map((m) => {
-                const name = profileMap[m.user_id] ?? m.user_id.slice(0, 8);
-                const canModifyRow =
-                  isAdmin &&
-                  m.user_id !== currentUserId &&
-                  (isOwner || m.role !== "owner");
+          <div className="divide-y md:hidden">
+            {memberships.map((m) => {
+              const name = profileMap[m.user_id] ?? m.user_id.slice(0, 8);
+              const canModifyRow =
+                isAdmin &&
+                m.user_id !== currentUserId &&
+                (isOwner || m.role !== "owner");
 
-                return (
-                  <TableRow key={m.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-2.5">
-                        <Avatar className="h-8 w-8">
-                          <AvatarFallback className="bg-primary/10 text-xs text-primary">
-                            {getInitials(name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="text-sm font-medium">
-                            {name}
-                            {m.user_id === currentUserId && (
-                              <span className="ml-1.5 text-xs text-muted-foreground">(You)</span>
-                            )}
-                          </p>
-                        </div>
+              return (
+                <div key={m.id} className="space-y-2.5 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <Avatar className="h-8 w-8 shrink-0">
+                        <AvatarFallback className="bg-primary/10 text-xs text-primary">
+                          {getInitials(name)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {name}
+                          {m.user_id === currentUserId && (
+                            <span className="ml-1.5 text-xs text-muted-foreground">(You)</span>
+                          )}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatDateTime(m.joined_at ?? m.created_at)}
+                        </p>
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      {canModifyRow ? (
+                    </div>
+                    {canModifyRow && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                        onClick={() => setRemoveTarget(m)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canModifyRow ? (
+                      <>
                         <Select
                           value={m.role}
                           disabled={updatingMemberId === m.id}
                           onValueChange={(v) => handleRoleChange(m, v as MembershipRole)}
                         >
-                          <SelectTrigger className="h-8 w-32 text-xs">
+                          <SelectTrigger className="h-8 flex-1 text-xs">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -304,20 +308,12 @@ export function TeamTab({
                             <SelectItem value="viewer">Viewer</SelectItem>
                           </SelectContent>
                         </Select>
-                      ) : (
-                        <Badge variant="outline" className={getRoleBadgeClass(m.role)}>
-                          {ROLE_LABELS[m.role]}
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {canModifyRow ? (
                         <Select
                           value={m.status}
                           disabled={updatingMemberId === m.id}
                           onValueChange={(v) => handleStatusChange(m, v as MembershipStatus)}
                         >
-                          <SelectTrigger className="h-8 w-28 text-xs">
+                          <SelectTrigger className="h-8 flex-1 text-xs">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -326,34 +322,129 @@ export function TeamTab({
                             <SelectItem value="inactive">Inactive</SelectItem>
                           </SelectContent>
                         </Select>
-                      ) : (
+                      </>
+                    ) : (
+                      <>
+                        <Badge variant="outline" className={getRoleBadgeClass(m.role)}>
+                          {ROLE_LABELS[m.role]}
+                        </Badge>
                         <Badge variant="secondary" className="capitalize">
                           {m.status}
                         </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
-                      {formatDateTime(m.joined_at ?? m.created_at)}
-                    </TableCell>
-                    {isAdmin && (
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Member</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="hidden md:table-cell">Joined</TableHead>
+                  {isAdmin && <TableHead className="w-12" />}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {memberships.map((m) => {
+                  const name = profileMap[m.user_id] ?? m.user_id.slice(0, 8);
+                  const canModifyRow =
+                    isAdmin &&
+                    m.user_id !== currentUserId &&
+                    (isOwner || m.role !== "owner");
+
+                  return (
+                    <TableRow key={m.id}>
                       <TableCell>
-                        {canModifyRow && (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                            onClick={() => setRemoveTarget(m)}
+                        <div className="flex items-center gap-2.5">
+                          <Avatar className="h-8 w-8">
+                            <AvatarFallback className="bg-primary/10 text-xs text-primary">
+                              {getInitials(name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="text-sm font-medium">
+                              {name}
+                              {m.user_id === currentUserId && (
+                                <span className="ml-1.5 text-xs text-muted-foreground">(You)</span>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {canModifyRow ? (
+                          <Select
+                            value={m.role}
+                            disabled={updatingMemberId === m.id}
+                            onValueChange={(v) => handleRoleChange(m, v as MembershipRole)}
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                            <SelectTrigger className="h-8 w-32 text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {isOwner && <SelectItem value="owner">Owner</SelectItem>}
+                              <SelectItem value="admin">Admin</SelectItem>
+                              <SelectItem value="caregiver">Caregiver</SelectItem>
+                              <SelectItem value="viewer">Viewer</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Badge variant="outline" className={getRoleBadgeClass(m.role)}>
+                            {ROLE_LABELS[m.role]}
+                          </Badge>
                         )}
                       </TableCell>
-                    )}
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                      <TableCell>
+                        {canModifyRow ? (
+                          <Select
+                            value={m.status}
+                            disabled={updatingMemberId === m.id}
+                            onValueChange={(v) => handleStatusChange(m, v as MembershipStatus)}
+                          >
+                            <SelectTrigger className="h-8 w-28 text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="active">Active</SelectItem>
+                              <SelectItem value="invited">Invited</SelectItem>
+                              <SelectItem value="inactive">Inactive</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Badge variant="secondary" className="capitalize">
+                            {m.status}
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
+                        {formatDateTime(m.joined_at ?? m.created_at)}
+                      </TableCell>
+                      {isAdmin && (
+                        <TableCell>
+                          {canModifyRow && (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                              onClick={() => setRemoveTarget(m)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
 

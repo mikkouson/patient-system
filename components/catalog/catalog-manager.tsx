@@ -323,32 +323,59 @@ export function CatalogManager({
               </p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Generic Name</TableHead>
-                  <TableHead>Brand</TableHead>
-                  <TableHead>Strength</TableHead>
-                  <TableHead>Form</TableHead>
-                  <TableHead>Route</TableHead>
-                  <TableHead className="hidden md:table-cell">Description</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="divide-y md:hidden">
                 {filtered.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="font-medium">{item.generic_name}</TableCell>
-                    <TableCell>{item.brand_name || "—"}</TableCell>
-                    <TableCell>{item.strength || "—"}</TableCell>
-                    <TableCell>{item.dosage_form || "—"}</TableCell>
-                    <TableCell>{item.route || "—"}</TableCell>
-                    <TableCell className="hidden max-w-xs truncate text-muted-foreground md:table-cell">
-                      {item.description || "—"}
-                    </TableCell>
-                  </TableRow>
+                  <div key={item.id} className="space-y-1 p-3.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="font-semibold text-sm">{item.generic_name}</p>
+                      {item.strength && (
+                        <span className="shrink-0 text-xs font-medium text-primary">
+                          {item.strength}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {[item.brand_name, item.dosage_form, item.route]
+                        .filter(Boolean)
+                        .join(" • ") || "—"}
+                    </p>
+                    {item.description && (
+                      <p className="text-xs text-muted-foreground">{item.description}</p>
+                    )}
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Generic Name</TableHead>
+                      <TableHead>Brand</TableHead>
+                      <TableHead>Strength</TableHead>
+                      <TableHead>Form</TableHead>
+                      <TableHead>Route</TableHead>
+                      <TableHead className="hidden md:table-cell">Description</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell className="font-medium">{item.generic_name}</TableCell>
+                        <TableCell>{item.brand_name || "—"}</TableCell>
+                        <TableCell>{item.strength || "—"}</TableCell>
+                        <TableCell>{item.dosage_form || "—"}</TableCell>
+                        <TableCell>{item.route || "—"}</TableCell>
+                        <TableCell className="hidden max-w-xs truncate text-muted-foreground md:table-cell">
+                          {item.description || "—"}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

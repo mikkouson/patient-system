@@ -28,7 +28,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   Select,
@@ -58,6 +57,11 @@ type VitalsTabProps = {
 
 const VITAL_TYPES = Object.keys(VITAL_TYPE_META) as VitalType[];
 
+function toLocalDateTimeInput(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function formatVitalReading(vital: VitalRow): string {
   if (vital.vital_type === "blood_pressure") {
     return `${vital.systolic}/${vital.diastolic} ${vital.unit}`;
@@ -82,16 +86,18 @@ export function VitalsTab({
   const [deleteTarget, setDeleteTarget] = useState<VitalRow | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const [vitalType, setVitalType] = useState<VitalType>("blood_pressure");
   const [systolic, setSystolic] = useState("");
   const [diastolic, setDiastolic] = useState("");
-  const [numericValue, setNumericValue] = useState("");
-  const [unit, setUnit] = useState(VITAL_TYPE_META.blood_pressure.defaultUnit);
-  const [measuredAt, setMeasuredAt] = useState(() => {
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  });
+  const [heartRate, setHeartRate] = useState("");
+  const [temperature, setTemperature] = useState("");
+  const [tempUnit, setTempUnit] = useState("°C");
+  const [spo2, setSpo2] = useState("");
+  const [respiratoryRate, setRespiratoryRate] = useState("");
+  const [bloodGlucose, setBloodGlucose] = useState("");
+  const [glucoseUnit, setGlucoseUnit] = useState("mg/dL");
+  const [weight, setWeight] = useState("");
+  const [weightUnit, setWeightUnit] = useState("kg");
+  const [measuredAt, setMeasuredAt] = useState(() => toLocalDateTimeInput(new Date()));
   const [notes, setNotes] = useState("");
 
   const latestByType = new Map<VitalType, VitalRow>();
@@ -104,58 +110,106 @@ export function VitalsTab({
   const filtered =
     typeFilter === "all" ? vitals : vitals.filter((v) => v.vital_type === typeFilter);
 
-  const handleVitalTypeChange = (next: VitalType) => {
-    setVitalType(next);
-    setUnit(VITAL_TYPE_META[next].defaultUnit);
+  const hasBp = systolic.trim() !== "" || diastolic.trim() !== "";
+  const filledCount =
+    (hasBp ? 1 : 0) +
+    (heartRate.trim() !== "" ? 1 : 0) +
+    (temperature.trim() !== "" ? 1 : 0) +
+    (spo2.trim() !== "" ? 1 : 0) +
+    (respiratoryRate.trim() !== "" ? 1 : 0) +
+    (bloodGlucose.trim() !== "" ? 1 : 0) +
+    (weight.trim() !== "" ? 1 : 0);
+
+  const openModal = () => {
     setSystolic("");
     setDiastolic("");
-    setNumericValue("");
+    setHeartRate("");
+    setTemperature("");
+    setSpo2("");
+    setRespiratoryRate("");
+    setBloodGlucose("");
+    setWeight("");
+    setNotes("");
+    setMeasuredAt(toLocalDateTimeInput(new Date()));
+    setOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const measuredIso = new Date(measuredAt).toISOString();
+    const trimmedNotes = notes.trim() || null;
+    const rows: Database["public"]["Tables"]["vital_signs"]["Insert"][] = [];
+
+    if (hasBp) {
+      const sys = Number(systolic);
+      const dia = Number(diastolic);
+      if (!sys || !dia || sys <= dia) {
+        toast.error("Blood pressure requires valid systolic and diastolic values (systolic > diastolic)");
+        return;
+      }
+      rows.push({
+        patient_id: patientId,
+        vital_type: "blood_pressure",
+        systolic: sys,
+        diastolic: dia,
+        numeric_value: null,
+        unit: "mmHg",
+        measured_at: measuredIso,
+        recorded_by: userId,
+        notes: trimmedNotes,
+      });
+    }
+
+    const numericEntries: Array<{
+      type: Exclude<VitalType, "blood_pressure">;
+      raw: string;
+      unit: string;
+    }> = [
+      { type: "heart_rate", raw: heartRate, unit: "bpm" },
+      { type: "temperature", raw: temperature, unit: tempUnit },
+      { type: "spo2", raw: spo2, unit: "%" },
+      { type: "respiratory_rate", raw: respiratoryRate, unit: "breaths/min" },
+      { type: "blood_glucose", raw: bloodGlucose, unit: glucoseUnit },
+      { type: "weight", raw: weight, unit: weightUnit },
+    ];
+
+    for (const entry of numericEntries) {
+      if (entry.raw.trim() === "") continue;
+      const val = Number(entry.raw);
+      if (Number.isNaN(val)) {
+        toast.error(`Enter a valid number for ${VITAL_TYPE_META[entry.type].label}`);
+        return;
+      }
+      rows.push({
+        patient_id: patientId,
+        vital_type: entry.type,
+        systolic: null,
+        diastolic: null,
+        numeric_value: val,
+        unit: entry.unit,
+        measured_at: measuredIso,
+        recorded_by: userId,
+        notes: trimmedNotes,
+      });
+    }
+
+    if (rows.length === 0) {
+      toast.error("Enter at least one vital sign reading");
+      return;
+    }
+
     setSaving(true);
     const supabase = createClient();
-
     try {
-      const payload: Database["public"]["Tables"]["vital_signs"]["Insert"] = {
-        patient_id: patientId,
-        vital_type: vitalType,
-        unit: unit.trim() || VITAL_TYPE_META[vitalType].defaultUnit,
-        measured_at: new Date(measuredAt).toISOString(),
-        recorded_by: userId,
-        notes: notes.trim() || null,
-      };
-
-      if (vitalType === "blood_pressure") {
-        const sys = Number(systolic);
-        const dia = Number(diastolic);
-        if (!sys || !dia || sys <= dia) {
-          throw new Error("Enter valid systolic and diastolic values (systolic > diastolic)");
-        }
-        payload.systolic = sys;
-        payload.diastolic = dia;
-        payload.numeric_value = null;
-      } else {
-        if (numericValue === "" || Number.isNaN(Number(numericValue))) {
-          throw new Error("Enter a valid numeric reading");
-        }
-        payload.numeric_value = Number(numericValue);
-        payload.systolic = null;
-        payload.diastolic = null;
-      }
-
-      const { error } = await supabase.from("vital_signs").insert(payload);
+      const { error } = await supabase.from("vital_signs").insert(rows);
       if (error) throw error;
-      toast.success("Vital sign recorded");
+      toast.success(
+        `Saved ${rows.length} vital ${rows.length === 1 ? "reading" : "readings"}`
+      );
       setOpen(false);
-      setSystolic("");
-      setDiastolic("");
-      setNumericValue("");
-      setNotes("");
       router.refresh();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to record vital sign");
+      toast.error(err instanceof Error ? err.message : "Failed to record vital signs");
     } finally {
       setSaving(false);
     }
@@ -183,7 +237,7 @@ export function VitalsTab({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {VITAL_TYPES.map((vt) => {
           const latest = latestByType.get(vt);
           return (
@@ -222,141 +276,10 @@ export function VitalsTab({
         </Select>
 
         {canEdit && (
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm">
-                <Plus className="mr-1.5 h-4 w-4" />
-                Record Vital Sign
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle>Record Vital Sign</DialogTitle>
-                <DialogDescription>
-                  Log a timestamped vital measurement for this patient.
-                </DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid gap-1.5">
-                  <Label>Vital Type *</Label>
-                  <Select
-                    value={vitalType}
-                    onValueChange={(v) => handleVitalTypeChange(v as VitalType)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {VITAL_TYPES.map((vt) => (
-                        <SelectItem key={vt} value={vt}>
-                          {VITAL_TYPE_META[vt].label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {vitalType === "blood_pressure" ? (
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="bp-sys">Systolic *</Label>
-                      <Input
-                        id="bp-sys"
-                        type="number"
-                        min="1"
-                        required
-                        value={systolic}
-                        onChange={(e) => setSystolic(e.target.value)}
-                        placeholder="120"
-                      />
-                    </div>
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="bp-dia">Diastolic *</Label>
-                      <Input
-                        id="bp-dia"
-                        type="number"
-                        min="1"
-                        required
-                        value={diastolic}
-                        onChange={(e) => setDiastolic(e.target.value)}
-                        placeholder="80"
-                      />
-                    </div>
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="vital-unit">Unit *</Label>
-                      <Input
-                        id="vital-unit"
-                        required
-                        value={unit}
-                        onChange={(e) => setUnit(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="vital-val">Reading *</Label>
-                      <Input
-                        id="vital-val"
-                        type="number"
-                        step="any"
-                        required
-                        value={numericValue}
-                        onChange={(e) => setNumericValue(e.target.value)}
-                        placeholder={VITAL_TYPE_META[vitalType].placeholder}
-                      />
-                    </div>
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="vital-unit">Unit *</Label>
-                      <Input
-                        id="vital-unit"
-                        required
-                        value={unit}
-                        onChange={(e) => setUnit(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                <div className="grid gap-1.5">
-                  <Label htmlFor="vital-time">Measured At *</Label>
-                  <Input
-                    id="vital-time"
-                    type="datetime-local"
-                    required
-                    value={measuredAt}
-                    onChange={(e) => setMeasuredAt(e.target.value)}
-                  />
-                </div>
-
-                <div className="grid gap-1.5">
-                  <Label htmlFor="vital-notes">Notes</Label>
-                  <Textarea
-                    id="vital-notes"
-                    rows={2}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Resting / fasting / post-medication..."
-                  />
-                </div>
-
-                <DialogFooter>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={saving}
-                    onClick={() => setOpen(false)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={saving}>
-                    {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-                    {saving ? "Saving..." : "Save Reading"}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
+          <Button size="sm" onClick={openModal}>
+            <Plus className="mr-1.5 h-4 w-4" />
+            Record Vital Signs
+          </Button>
         )}
       </div>
 
@@ -371,35 +294,18 @@ export function VitalsTab({
               </p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Vital</TableHead>
-                  <TableHead>Reading</TableHead>
-                  <TableHead>Measured At</TableHead>
-                  <TableHead className="hidden md:table-cell">Recorded By</TableHead>
-                  <TableHead className="hidden lg:table-cell">Notes</TableHead>
-                  {isAdmin && <TableHead className="w-10" />}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="divide-y md:hidden">
                 {filtered.map((v) => (
-                  <TableRow key={v.id}>
-                    <TableCell className="font-medium">
-                      {VITAL_TYPE_META[v.vital_type].label}
-                    </TableCell>
-                    <TableCell className="font-semibold">{formatVitalReading(v)}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {formatDateTime(v.measured_at)}
-                    </TableCell>
-                    <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
-                      {v.recorded_by ? profileMap[v.recorded_by] ?? "Caregiver" : "—"}
-                    </TableCell>
-                    <TableCell className="hidden max-w-xs truncate text-xs text-muted-foreground lg:table-cell">
-                      {v.notes || "—"}
-                    </TableCell>
-                    {isAdmin && (
-                      <TableCell>
+                  <div key={v.id} className="space-y-1 p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground">
+                          {VITAL_TYPE_META[v.vital_type].label}
+                        </p>
+                        <p className="text-base font-bold">{formatVitalReading(v)}</p>
+                      </div>
+                      {isAdmin && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -408,15 +314,278 @@ export function VitalsTab({
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
-                      </TableCell>
-                    )}
-                  </TableRow>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {formatDateTime(v.measured_at)}
+                      {v.recorded_by ? ` • ${profileMap[v.recorded_by] ?? "Caregiver"}` : ""}
+                    </p>
+                    {v.notes && <p className="text-xs text-muted-foreground">{v.notes}</p>}
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Vital</TableHead>
+                      <TableHead>Reading</TableHead>
+                      <TableHead>Measured At</TableHead>
+                      <TableHead className="hidden md:table-cell">Recorded By</TableHead>
+                      <TableHead className="hidden lg:table-cell">Notes</TableHead>
+                      {isAdmin && <TableHead className="w-10" />}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map((v) => (
+                      <TableRow key={v.id}>
+                        <TableCell className="font-medium">
+                          {VITAL_TYPE_META[v.vital_type].label}
+                        </TableCell>
+                        <TableCell className="font-semibold">{formatVitalReading(v)}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {formatDateTime(v.measured_at)}
+                        </TableCell>
+                        <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
+                          {v.recorded_by ? profileMap[v.recorded_by] ?? "Caregiver" : "—"}
+                        </TableCell>
+                        <TableCell className="hidden max-w-xs truncate text-xs text-muted-foreground lg:table-cell">
+                          {v.notes || "—"}
+                        </TableCell>
+                        {isAdmin && (
+                          <TableCell>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                              onClick={() => setDeleteTarget(v)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={open} onOpenChange={(next) => !saving && setOpen(next)}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Record Vital Signs</DialogTitle>
+            <DialogDescription>
+              Fill in any vitals taken during this check — leave unused fields blank.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid gap-1.5">
+              <Label htmlFor="vital-time">Measured At *</Label>
+              <Input
+                id="vital-time"
+                type="datetime-local"
+                required
+                value={measuredAt}
+                onChange={(e) => setMeasuredAt(e.target.value)}
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-lg border p-3 sm:col-span-2">
+                <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Blood Pressure (mmHg)
+                </Label>
+                <div className="mt-2 grid grid-cols-2 gap-3">
+                  <div className="grid gap-1">
+                    <Label htmlFor="bp-sys" className="text-xs">
+                      Systolic
+                    </Label>
+                    <Input
+                      id="bp-sys"
+                      type="number"
+                      min="1"
+                      value={systolic}
+                      onChange={(e) => setSystolic(e.target.value)}
+                      placeholder="120"
+                    />
+                  </div>
+                  <div className="grid gap-1">
+                    <Label htmlFor="bp-dia" className="text-xs">
+                      Diastolic
+                    </Label>
+                    <Input
+                      id="bp-dia"
+                      type="number"
+                      min="1"
+                      value={diastolic}
+                      onChange={(e) => setDiastolic(e.target.value)}
+                      placeholder="80"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-1.5 rounded-lg border p-3">
+                <Label htmlFor="vital-hr" className="text-xs font-medium">
+                  Heart Rate (bpm)
+                </Label>
+                <Input
+                  id="vital-hr"
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={heartRate}
+                  onChange={(e) => setHeartRate(e.target.value)}
+                  placeholder="72"
+                />
+              </div>
+
+              <div className="grid gap-1.5 rounded-lg border p-3">
+                <Label htmlFor="vital-spo2" className="text-xs font-medium">
+                  SpO2 (%)
+                </Label>
+                <Input
+                  id="vital-spo2"
+                  type="number"
+                  step="any"
+                  min="0"
+                  max="100"
+                  value={spo2}
+                  onChange={(e) => setSpo2(e.target.value)}
+                  placeholder="98"
+                />
+              </div>
+
+              <div className="grid gap-1.5 rounded-lg border p-3">
+                <Label htmlFor="vital-temp" className="text-xs font-medium">
+                  Temperature
+                </Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="vital-temp"
+                    type="number"
+                    step="any"
+                    value={temperature}
+                    onChange={(e) => setTemperature(e.target.value)}
+                    placeholder={tempUnit === "°C" ? "36.8" : "98.2"}
+                  />
+                  <Select value={tempUnit} onValueChange={setTempUnit}>
+                    <SelectTrigger className="w-20">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="°C">°C</SelectItem>
+                      <SelectItem value="°F">°F</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid gap-1.5 rounded-lg border p-3">
+                <Label htmlFor="vital-rr" className="text-xs font-medium">
+                  Respiratory Rate (breaths/min)
+                </Label>
+                <Input
+                  id="vital-rr"
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={respiratoryRate}
+                  onChange={(e) => setRespiratoryRate(e.target.value)}
+                  placeholder="16"
+                />
+              </div>
+
+              <div className="grid gap-1.5 rounded-lg border p-3">
+                <Label htmlFor="vital-bg" className="text-xs font-medium">
+                  Blood Glucose
+                </Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="vital-bg"
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={bloodGlucose}
+                    onChange={(e) => setBloodGlucose(e.target.value)}
+                    placeholder={glucoseUnit === "mg/dL" ? "95" : "5.3"}
+                  />
+                  <Select value={glucoseUnit} onValueChange={setGlucoseUnit}>
+                    <SelectTrigger className="w-24">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="mg/dL">mg/dL</SelectItem>
+                      <SelectItem value="mmol/L">mmol/L</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid gap-1.5 rounded-lg border p-3">
+                <Label htmlFor="vital-weight" className="text-xs font-medium">
+                  Weight
+                </Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="vital-weight"
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={weight}
+                    onChange={(e) => setWeight(e.target.value)}
+                    placeholder={weightUnit === "kg" ? "65.5" : "144"}
+                  />
+                  <Select value={weightUnit} onValueChange={setWeightUnit}>
+                    <SelectTrigger className="w-20">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="kg">kg</SelectItem>
+                      <SelectItem value="lb">lb</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="vital-notes">Notes (applies to all readings above)</Label>
+              <Textarea
+                id="vital-notes"
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Resting / fasting / before morning meds..."
+              />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                onClick={() => setOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saving || filledCount === 0}>
+                {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+                {saving
+                  ? "Saving..."
+                  : filledCount > 0
+                    ? `Save ${filledCount} ${filledCount === 1 ? "Reading" : "Readings"}`
+                    : "Save Readings"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

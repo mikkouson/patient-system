@@ -245,7 +245,7 @@ export function InventoryTab({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="text-base font-semibold">Medication Stock</h3>
           <p className="text-xs text-muted-foreground">
@@ -450,33 +450,23 @@ export function InventoryTab({
               </p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Medication</TableHead>
-                  <TableHead>Stock</TableHead>
-                  <TableHead className="hidden sm:table-cell">Minimum</TableHead>
-                  <TableHead className="hidden md:table-cell">Expiration</TableHead>
-                  <TableHead className="hidden lg:table-cell">Location</TableHead>
-                  {canEdit && <TableHead className="text-right">Actions</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="divide-y md:hidden">
                 {items.map((item) => {
                   const isLow = Number(item.current_stock) <= Number(item.minimum_stock);
                   return (
-                    <TableRow key={item.id}>
-                      <TableCell>
-                        <p className="font-medium">{item.medication_name}</p>
-                        {(item.strength || item.dosage_form) && (
-                          <p className="text-xs text-muted-foreground">
-                            {[item.strength, item.dosage_form].filter(Boolean).join(" • ")}
-                          </p>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">
+                    <div key={item.id} className="space-y-2 p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-medium text-sm">{item.medication_name}</p>
+                          {(item.strength || item.dosage_form) && (
+                            <p className="text-xs text-muted-foreground">
+                              {[item.strength, item.dosage_form].filter(Boolean).join(" • ")}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span className="text-sm font-semibold">
                             {formatNumber(item.current_stock)} {item.unit}
                           </span>
                           {isLow && (
@@ -488,50 +478,134 @@ export function InventoryTab({
                             </Badge>
                           )}
                         </div>
-                      </TableCell>
-                      <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
-                        {formatNumber(item.minimum_stock)} {item.unit}
-                      </TableCell>
-                      <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
-                        {formatDate(item.expiration_date)}
-                      </TableCell>
-                      <TableCell className="hidden text-xs text-muted-foreground lg:table-cell">
-                        {item.storage_location || "—"}
-                      </TableCell>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        <span>
+                          Min: {formatNumber(item.minimum_stock)} {item.unit}
+                        </span>
+                        {item.expiration_date && (
+                          <span>Exp: {formatDate(item.expiration_date)}</span>
+                        )}
+                        {item.storage_location && <span>{item.storage_location}</span>}
+                      </div>
                       {canEdit && (
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center gap-2 pt-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 flex-1 text-xs"
+                            onClick={() => {
+                              setMoveItem(item);
+                              setMoveType("dispensed");
+                              setMoveQty("1");
+                              setMoveReason("");
+                            }}
+                          >
+                            <ArrowDownUp className="mr-1.5 h-3.5 w-3.5" />
+                            Adjust Stock
+                          </Button>
+                          {isAdmin && (
                             <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setMoveItem(item);
-                                setMoveType("dispensed");
-                                setMoveQty("1");
-                                setMoveReason("");
-                              }}
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                              onClick={() => setDeleteTarget(item)}
                             >
-                              <ArrowDownUp className="mr-1.5 h-3.5 w-3.5" />
-                              Adjust
+                              <Trash2 className="h-3.5 w-3.5" />
                             </Button>
-                            {isAdmin && (
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                                onClick={() => setDeleteTarget(item)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            )}
-                          </div>
-                        </TableCell>
+                          )}
+                        </div>
                       )}
-                    </TableRow>
+                    </div>
                   );
                 })}
-              </TableBody>
-            </Table>
+              </div>
+
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Medication</TableHead>
+                      <TableHead>Stock</TableHead>
+                      <TableHead className="hidden sm:table-cell">Minimum</TableHead>
+                      <TableHead className="hidden md:table-cell">Expiration</TableHead>
+                      <TableHead className="hidden lg:table-cell">Location</TableHead>
+                      {canEdit && <TableHead className="text-right">Actions</TableHead>}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((item) => {
+                      const isLow = Number(item.current_stock) <= Number(item.minimum_stock);
+                      return (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            <p className="font-medium">{item.medication_name}</p>
+                            {(item.strength || item.dosage_form) && (
+                              <p className="text-xs text-muted-foreground">
+                                {[item.strength, item.dosage_form].filter(Boolean).join(" • ")}
+                              </p>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium">
+                                {formatNumber(item.current_stock)} {item.unit}
+                              </span>
+                              {isLow && (
+                                <Badge
+                                  variant="outline"
+                                  className="border-amber-500/30 bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-400"
+                                >
+                                  Low
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
+                            {formatNumber(item.minimum_stock)} {item.unit}
+                          </TableCell>
+                          <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
+                            {formatDate(item.expiration_date)}
+                          </TableCell>
+                          <TableCell className="hidden text-xs text-muted-foreground lg:table-cell">
+                            {item.storage_location || "—"}
+                          </TableCell>
+                          {canEdit && (
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setMoveItem(item);
+                                    setMoveType("dispensed");
+                                    setMoveQty("1");
+                                    setMoveReason("");
+                                  }}
+                                >
+                                  <ArrowDownUp className="mr-1.5 h-3.5 w-3.5" />
+                                  Adjust
+                                </Button>
+                                {isAdmin && (
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                    onClick={() => setDeleteTarget(item)}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                )}
+                              </div>
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -547,55 +621,95 @@ export function InventoryTab({
               No stock movements recorded yet.
             </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Item</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Qty</TableHead>
-                  <TableHead>Balance</TableHead>
-                  <TableHead className="hidden md:table-cell">By</TableHead>
-                  <TableHead className="hidden lg:table-cell">Reason</TableHead>
-                  <TableHead>When</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="divide-y md:hidden">
                 {movements.map((m) => {
                   const inv = itemMap.get(m.inventory_item_id);
                   return (
-                    <TableRow key={m.id}>
-                      <TableCell className="font-medium">
-                        {inv?.medication_name ?? "Item"}
-                      </TableCell>
-                      <TableCell>
+                    <div key={m.id} className="space-y-1 p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-sm font-medium">
+                          {inv?.medication_name ?? "Item"}
+                        </p>
                         <Badge
                           variant="outline"
                           className={getMovementBadgeClass(m.movement_type)}
                         >
                           {STOCK_MOVEMENT_LABELS[m.movement_type]}
                         </Badge>
-                      </TableCell>
-                      <TableCell>{formatNumber(m.quantity)}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {formatNumber(m.stock_before)} →{" "}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Qty: {formatNumber(m.quantity)} • {formatNumber(m.stock_before)} →{" "}
                         <span className="font-medium text-foreground">
                           {formatNumber(m.stock_after)}
                         </span>
-                      </TableCell>
-                      <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
-                        {m.performed_by ? profileMap[m.performed_by] ?? "Caregiver" : "—"}
-                      </TableCell>
-                      <TableCell className="hidden max-w-xs truncate text-xs text-muted-foreground lg:table-cell">
-                        {m.reason || "—"}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
+                      </p>
+                      <p className="text-xs text-muted-foreground">
                         {formatDateTime(m.created_at)}
-                      </TableCell>
-                    </TableRow>
+                        {m.performed_by
+                          ? ` • ${profileMap[m.performed_by] ?? "Caregiver"}`
+                          : ""}
+                      </p>
+                      {m.reason && (
+                        <p className="text-xs text-muted-foreground">{m.reason}</p>
+                      )}
+                    </div>
                   );
                 })}
-              </TableBody>
-            </Table>
+              </div>
+
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Item</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Qty</TableHead>
+                      <TableHead>Balance</TableHead>
+                      <TableHead className="hidden md:table-cell">By</TableHead>
+                      <TableHead className="hidden lg:table-cell">Reason</TableHead>
+                      <TableHead>When</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {movements.map((m) => {
+                      const inv = itemMap.get(m.inventory_item_id);
+                      return (
+                        <TableRow key={m.id}>
+                          <TableCell className="font-medium">
+                            {inv?.medication_name ?? "Item"}
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant="outline"
+                              className={getMovementBadgeClass(m.movement_type)}
+                            >
+                              {STOCK_MOVEMENT_LABELS[m.movement_type]}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>{formatNumber(m.quantity)}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {formatNumber(m.stock_before)} →{" "}
+                            <span className="font-medium text-foreground">
+                              {formatNumber(m.stock_after)}
+                            </span>
+                          </TableCell>
+                          <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
+                            {m.performed_by ? profileMap[m.performed_by] ?? "Caregiver" : "—"}
+                          </TableCell>
+                          <TableCell className="hidden max-w-xs truncate text-xs text-muted-foreground lg:table-cell">
+                            {m.reason || "—"}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {formatDateTime(m.created_at)}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

@@ -35,6 +35,13 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { PatientFormDialog } from "@/components/patients/patient-form-dialog";
 import { MedicationsTab } from "@/components/patients/tabs/medications-tab";
 import { MarTab } from "@/components/patients/tabs/mar-tab";
@@ -60,6 +67,7 @@ type PatientChartProps = {
   pharmacyPrices: Database["public"]["Tables"]["medication_pharmacy_prices"]["Row"][];
   vitals: Database["public"]["Tables"]["vital_signs"]["Row"][];
   careNotes: Database["public"]["Tables"]["care_notes"]["Row"][];
+  noteImageUrls: Record<string, string>;
   documents: Database["public"]["Tables"]["medical_documents"]["Row"][];
   memberships: Database["public"]["Tables"]["patient_memberships"]["Row"][];
   auditLogs: Database["public"]["Tables"]["audit_logs"]["Row"][];
@@ -94,6 +102,7 @@ export function PatientChart({
   pharmacyPrices,
   vitals,
   careNotes,
+  noteImageUrls,
   documents,
   memberships,
   auditLogs,
@@ -125,24 +134,26 @@ export function PatientChart({
         </Button>
 
         <Card>
-          <CardContent className="p-5 sm:p-6">
+          <CardContent className="p-4 sm:p-6">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-              <div className="flex items-start gap-4">
-                <Avatar className="h-14 w-14">
-                  <AvatarFallback className="bg-primary/10 text-lg font-semibold text-primary">
+              <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+                <Avatar className="h-12 w-12 shrink-0 sm:h-14 sm:w-14">
+                  <AvatarFallback className="bg-primary/10 text-base font-semibold text-primary sm:text-lg">
                     {getInitials(fullName)}
                   </AvatarFallback>
                 </Avatar>
-                <div>
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl font-bold tracking-tight">{fullName}</h1>
+                    <h1 className="break-words text-xl font-bold tracking-tight sm:text-2xl">
+                      {fullName}
+                    </h1>
                     {currentRole && (
                       <Badge variant="outline" className={getRoleBadgeClass(currentRole)}>
                         {ROLE_LABELS[currentRole]}
                       </Badge>
                     )}
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground sm:text-sm">
                     {patient.birth_date && (
                       <span>
                         DOB {formatDate(patient.birth_date)}
@@ -165,7 +176,7 @@ export function PatientChart({
                   mode="edit"
                   patient={patient}
                   trigger={
-                    <Button variant="outline" size="sm">
+                    <Button variant="outline" size="sm" className="w-full sm:w-auto">
                       <Pencil className="mr-1.5 h-3.5 w-3.5" />
                       Edit Patient
                     </Button>
@@ -186,8 +197,27 @@ export function PatientChart({
         </Card>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
-        <div className="overflow-x-auto pb-1">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full min-w-0 space-y-4 sm:space-y-5">
+        <div className="sm:hidden">
+          <Select value={activeTab} onValueChange={setActiveTab}>
+            <SelectTrigger className="w-full bg-background">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="overview">Overview</SelectItem>
+              <SelectItem value="medications">Medications ({orders.length})</SelectItem>
+              <SelectItem value="mar">MAR ({administrations.length})</SelectItem>
+              <SelectItem value="inventory">Inventory ({inventory.length})</SelectItem>
+              <SelectItem value="prices">Best Prices ({pharmacies.length})</SelectItem>
+              <SelectItem value="vitals">Vitals ({vitals.length})</SelectItem>
+              <SelectItem value="notes">Care Notes ({careNotes.length})</SelectItem>
+              <SelectItem value="documents">Documents ({documents.length})</SelectItem>
+              <SelectItem value="team">Care Team ({memberships.length})</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="hidden w-full overflow-x-auto pb-1 sm:block">
           <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 bg-muted/60 p-1">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="medications" className="gap-1.5">
@@ -226,7 +256,7 @@ export function PatientChart({
         </div>
 
         <TabsContent value="overview" className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-xs font-medium text-muted-foreground">
@@ -395,6 +425,7 @@ export function PatientChart({
             userId={currentUserId}
             role={currentRole}
             notes={careNotes}
+            noteImageUrls={noteImageUrls}
             profileMap={profileMap}
           />
         </TabsContent>

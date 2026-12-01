@@ -66,6 +66,7 @@ export type Database = {
       }
       care_notes: {
         Row: {
+          attachment_path: string | null
           category: string
           content: string
           id: string
@@ -76,6 +77,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          attachment_path?: string | null
           category?: string
           content: string
           id?: string
@@ -86,6 +88,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          attachment_path?: string | null
           category?: string
           content?: string
           id?: string
